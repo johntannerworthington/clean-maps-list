@@ -118,10 +118,10 @@ directory or page-builder address, which is not the company's own site.
 | | |
 |---|---|
 | Read from our own computer, free | 1,442 pages (about 6 in 10) |
-| Sent on to Parallel | 912 pages, $0.91. These are websites our computer could not read (they refuse a script, need a browser, or would not connect), and the second looks |
+| Sent on to Parallel | 875 pages, $0.88. These are websites our computer could not read (they refuse a script, need a browser, or would not connect), and the second looks |
 | OpenAI | about $2.27 |
 | Time | 220 seconds (under four minutes) |
-| Total | $3.18 |
+| Total | $3.15 |
 
 - Parallel: $1 per 1,000 pages, and only for the ones your computer could not read.
 - OpenAI: about a tenth of a cent per website.

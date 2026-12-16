@@ -1,9 +1,9 @@
-<!-- An example for an HVAC list. Use it with:  python3 qualify.py my_scrape.csv --fit examples/fit_hvac.md -->
+<!-- An example for an HVAC list. To use it, ask Claude Code to copy it into fit.md. -->
 
 I sell a call-answering service to local heating and air conditioning companies.
 
 A fit:
-- A local company that installs, repairs or services heating or air conditioning for homes or businesses.
+- A local company that installs, repairs or services heating or air conditioning for homes or buildings.
 - It can also do plumbing or electrical, as long as it says it does heating or air conditioning.
 
 Not a fit:

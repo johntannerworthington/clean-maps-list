@@ -1,4 +1,4 @@
-<!-- An example for a plumbing list. Use it with:  python3 qualify.py my_scrape.csv --fit examples/fit_plumbing.md -->
+<!-- An example for a plumbing list. To use it, ask Claude Code to copy it into fit.md. -->
 
 I want companies that do plumbing work for customers: plumbing companies, and other service companies that offer
 plumbing as one of their services.
