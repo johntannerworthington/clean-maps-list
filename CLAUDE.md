@@ -103,7 +103,7 @@ thing is and why it matters, in plain words. The point is that they understand t
       turned away. When several have the same reason, that is one sentence in the rules: change it, run everything again, and look
       at both sides (what came back, and what fell out).
    4. `out/<file>_clear_and_probable.csv` is who to find people for first. The rest of the yes pile is not garbage. In our own
-      campaigns the companies a strict check had turned away said yes as often as the ones it kept. They come second.
+      campaigns the companies a strict check had turned away said yes almost as often as the ones it kept. They come second.
 
 9. **One thing to change.** End by giving them one experiment, for example: tighten `fit.md` until one wrong yes goes
    away, or run `--no-second-look` and compare how many sites got an answer. They run it, compare, and post what
