@@ -1,6 +1,6 @@
 ---
 name: openai-api
-description: Calling the OpenAI API from Python for bulk yes/no checks and labels (gpt-5-mini, structured JSON answers, caching, and making the model prove each answer with a quote from the page). Use when writing or running code that asks an AI model to judge website text.
+description: Calling the OpenAI API from Python for bulk yes/no checks and labels (gpt-6-luna, structured JSON answers, caching, and making the model prove each answer with a quote from the page). Use when writing or running code that asks an AI model to judge website text.
 ---
 
 # OpenAI API
@@ -13,10 +13,17 @@ Used here to read a company's website text and answer one question about it. Key
 
 | Model | Use it for | What we saw |
 |---|---|---|
-| `gpt-5-nano` | Cheap labels from a short name | Cheaper, and less careful. In our tests on another project it sometimes invented things, so check its yes answers against their quotes |
-| `gpt-5-mini` | **Reading website text** | The default here. About a tenth of a cent per site in our runs |
+| `gpt-6-luna` | **Reading website text** | The default here. About 25 cents per 1,000 websites in our run |
+| `gpt-6.1-terra` | A small list where a mistake is expensive | Ten times the price of luna. Try both on the same 200 rows first |
 
-- gpt-5 models: send `"reasoning_effort": "low"` (what `qualify.py` sends) and no `temperature` (they reject it). Newer models exist: check https://platform.openai.com/docs/models for current names and prices, and add the price to `OPENAI_PRICE` in `qualify.py` to see a cost estimate.
+- OpenAI switched off `gpt-5`, `gpt-5-mini` and `gpt-5-nano` on 11 December 2026. A call to one of them now fails with "has
+  been deprecated". When a model name stops working, look at https://platform.openai.com/docs/deprecations for the replacement,
+  put it in `MODEL` in `qualify.py`, and run the same 25 rows again before you run the whole list.
+- gpt-6 models: send `"reasoning_effort": "low"` (what `qualify.py` sends) and no `temperature` (they reject it). For the price of
+  another model, add it to `OPENAI_PRICE` in `qualify.py`.
+- gpt-6 models keep the text of every question for 30 minutes unless you say otherwise, and bill it at 1.25 times the price. Every
+  website is read once, so that is money for nothing. `qualify.py` switches it off with
+  `"prompt_cache_options": {"mode": "explicit"}`.
 - Before changing models on a big run, send the same 50 to 200 rows to both and read where they disagree.
 
 ## Always ask for a structured answer
@@ -36,7 +43,7 @@ Strict mode needs every property in `required` and `"additionalProperties": fals
 
 1. Every "yes" needs a short quote copied from the page.
 2. The code checks that the quote really is in the text the model was shown.
-3. If it is not, the answer does not count.
+3. If it is not, the model hears what was wrong and gets one more try. If the quote is still not there, the answer does not count.
 
 Without this check a cheap model will say yes to almost anything.
 
