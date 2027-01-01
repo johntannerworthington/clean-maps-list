@@ -1,12 +1,13 @@
 ---
 name: parallel-api
-description: Calling Parallel (parallel.ai) Extract from Python to read web pages in bulk (20 URLs per call, $1 per 1,000 pages), with caching and out-of-credit handling. Use when fetching or reading many websites.
+description: Calling Parallel (parallel.ai) Extract from Python to read web pages in bulk (20 URLs per call, $1 per 1,000 pages), with caching and out-of-credit handling. Optional in this folder: used only after ListMiner, and only when a Parallel key is set.
 ---
 
 # Parallel Extract API
 
-Parallel reads web pages and returns them as text. Here it is the bulk page reader: your list has the websites,
-Parallel reads the pages. Key: `PARALLEL_API_KEY` in `.env`. Docs: https://docs.parallel.ai
+Parallel reads web pages and returns them as text. In this folder it is an optional second reader. Your own
+computer reads the websites first and ListMiner reads the ones it could not. Only when a Parallel key is in `.env`
+are the pages ListMiner could not read sent to Parallel as well. You do not need it. Key: `PARALLEL_API_KEY` in `.env`. Docs: https://docs.parallel.ai
 
 Headers:
 

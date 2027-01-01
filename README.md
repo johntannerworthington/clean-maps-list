@@ -49,11 +49,11 @@ Google's terms when you use a list like this.
 
 Claude Code then walks you through it:
 
-- **Keys.** The first time, it asks for two keys and saves them for you: ListMiner (https://listminer.com/signup, then API Keys)
-  and OpenAI (https://platform.openai.com).
 - **What a fit is.** If you already said it ("check if these are plumbing companies or offer plumbing services"),
   it writes that into `fit.md` in plain words and shows it to you. If not, it asks what you sell and who is a good
   fit. Read it and correct it. This file is the whole brain of the check.
+- **Keys.** Before it spends anything, the first time, it asks for two keys and saves them for you: ListMiner
+  (https://listminer.com/signup, then API Keys) and OpenAI (https://platform.openai.com).
 - **Your own customers.** If you have customers already, it runs the check on their websites first. They buy from you, so
   they should come back as a yes. See "Test it on your own customers" below.
 - **The cost.** It tells you how many websites there are and about what the run costs, before spending anything, and waits for your yes.
@@ -101,8 +101,8 @@ again, plus up to two more pages (products, shop, about), and gives every compan
 | `proof` | the words on their website that show it |
 | `why` | one sentence |
 
-We tried both checks on 1,661 websites for CarePac, who print custom pouches and bags (31 December 2026), and read 154 of them
-ourselves to see how good they are:
+We tried both checks on 1,661 websites for CarePac, who print custom pouches and bags (31 December 2026), and had Claude read 154 of
+them, without seeing the check's answers, to see how good they are:
 
 | | Companies it keeps | Of 100 it keeps, right | Of 100 good companies, found |
 |---|---|---|---|
@@ -237,10 +237,11 @@ Servpro (13), Firestone Complete Auto Care (10) and a dozen more: chains, not th
 ## The skills folder
 
 A skill is a plain text file that tells Claude Code how to use one tool: the address to call, how much to send at once,
-the price, what every error means, and what we learned the hard way. There are two here:
+the price, what every error means, and what we learned the hard way. There are three here:
 
 - `skills/listminer-api.md`: reading web pages through ListMiner.
 - `skills/openai-api.md`: asking an OpenAI model one question about a page, and making it prove the answer.
+- `skills/parallel-api.md`: an optional second page reader. You do not need it.
 
 Open them. They are short, and they are the part of this folder worth copying into your own projects.
 
