@@ -17,7 +17,7 @@ Everything paid for is saved in out/cache.sqlite, so running it again never pays
 Standard library only. Keys are read from .env in this folder: LISTMINER_API_KEY, OPENAI_API_KEY.
 """
 import argparse, collections, concurrent.futures as cf, csv, json, os, pathlib, random, re, sqlite3, sys
-import gzip, hashlib, html.parser, http.client, multiprocessing, ssl, threading, time, urllib.parse, urllib.request, uuid, zlib
+import hashlib, html.parser, http.client, threading, time, urllib.parse, uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
 csv.field_size_limit(10 ** 9)
@@ -188,22 +188,12 @@ def pool(fn, items, workers, label):
     return out
 
 
-# ----------------------------------------------------------------------------------------------- local
-# Only with --this-computer-first: a plain request for the homepage from this computer, HTML turned into text and links.
-# A site goes on to ListMiner when the request fails or is refused, the page is not HTML, it has almost no text
-# (a site drawn by JavaScript), or it is a "checking your browser" page.
-UA = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) '
-      'Chrome/130.0.0.0 Safari/537.36')
-MIN_TEXT = 250
+# ----------------------------------------------------------------------------------------------- page to text
+# ListMiner hands back the HTML of a page. This turns it into the text and the links the model reads.
+MIN_TEXT = 250            # a page with less text than this says nothing about the company
 SKIP_TAGS = {'script', 'style', 'noscript', 'svg', 'template', 'iframe'}
 BLOCK_TAGS = {'p', 'div', 'br', 'li', 'ul', 'ol', 'tr', 'td', 'th', 'table', 'section', 'article', 'header', 'footer',
               'nav', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'form', 'option', 'button', 'a', 'main', 'aside', 'dd', 'dt'}
-WALL = re.compile(r"just a moment|checking your browser|attention required|verify you are (a )?human|"
-                  r"enable javascript|javascript is (required|disabled)|requires javascript|access denied|"
-                  r"are you a robot|captcha|request blocked|unusual traffic|ddos protection|"
-                  r"please wait while|pardon our interruption|403 forbidden|site can.?t be reached", re.I)
-
-
 class _Text(html.parser.HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
@@ -259,109 +249,7 @@ def parse_html(text, base):
     if p.meta:
         body = p.meta.strip() + '\n' + body
     return {'title': re.sub(r'\s+', ' ', ''.join(p.title)).strip(), 'links': list(dict.fromkeys(p.links))[:300],
-            'content': body[:20000], 'src': 'local', 'host': norm_site(base)}
-
-
-def fetch_local_one(key, timeout=8):
-    """key is a host ("acme.com") for a homepage, or host and path ("acme.com/services") for another page.
-    -> (page, None) when this computer could read it, else (None, why)."""
-    host, _, path = key.partition('/')
-    path = '/' + path
-    strict = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()))
-    loose_ctx = ssl.create_default_context()
-    loose_ctx.check_hostname, loose_ctx.verify_mode = False, ssl.CERT_NONE
-    loose = urllib.request.build_opener(urllib.request.HTTPSHandler(context=loose_ctx))
-    urls = [f'https://{host}{path}', f'https://www.{host}{path}', f'http://{host}{path}']
-    if host.count('.') > 1:
-        urls.remove(f'https://www.{host}{path}')                    # already a subdomain
-    why = 'error'
-    unverified = False
-    for url in urls:
-        try:
-            req = urllib.request.Request(url, headers={
-                'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
-                'Accept-Language': 'en-US,en;q=0.9', 'Accept-Encoding': 'gzip, deflate'})
-            try:
-                resp = strict.open(req, timeout=timeout)         # certificates are checked
-            except urllib.error.URLError as e:
-                if 'CERTIFICATE_VERIFY_FAILED' not in str(e):
-                    raise
-                resp = loose.open(req, timeout=timeout)          # small sites often have a broken certificate: read it anyway
-                unverified = True
-            with resp as r:
-                if 'html' not in (r.headers.get('Content-Type') or 'html').lower():
-                    why = 'not a web page'
-                    continue
-                raw = r.read(3_000_000)
-                enc = (r.headers.get('Content-Encoding') or '').lower()
-                if enc == 'gzip':
-                    raw = zlib.decompressobj(31).decompress(raw, 5_000_000)      # capped, so a zip bomb cannot fill memory
-                elif enc == 'deflate':
-                    raw = zlib.decompressobj().decompress(raw)
-                elif enc:
-                    why = 'unreadable encoding'
-                    continue
-                page = parse_html(raw.decode(r.headers.get_content_charset() or 'utf-8', errors='replace'), r.geturl())
-                if unverified:
-                    page['unverified'] = True
-        except urllib.error.HTTPError as e:
-            why = f'refused ({e.code})'
-            if e.code in (403, 429, 503):
-                break                                               # a bot wall: other spellings will not help
-            continue
-        except zlib.error:
-            why = 'unreadable page'
-            continue
-        except Exception as e:
-            msg = str(e).lower()
-            if 'nodename nor servname' in msg or 'name or service not known' in msg or 'getaddrinfo' in msg:
-                if url.startswith('https://www.') or host.count('.') > 1:
-                    return None, 'no such website'                  # the name does not exist: stop trying
-                why = 'no such website'
-                continue
-            why = 'timed out' if 'timed out' in msg else 'could not connect'
-            continue
-        if len(page['content']) < MIN_TEXT:
-            return None, 'almost no text (needs a browser)'
-        if len(page['content']) < 2500 and WALL.search(page['title'] + ' ' + page['content']):
-            return None, 'bot check page'
-        return page, None
-    return None, why
-
-
-def _local_chunk(hosts):
-    """Runs in its own process, because turning HTML into text is the slow part and one process can only do so much."""
-    import warnings
-    warnings.simplefilter('ignore')
-    with cf.ThreadPoolExecutor(60) as ex:
-        return list(zip(hosts, ex.map(fetch_local_one, hosts)))
-
-
-def fetch_local(hosts, save, label):
-    """Read hosts from this computer, a few processes at a time. save(host, page) is called for each good page.
-    -> (set of hosts read, Counter of why the others failed)."""
-    ok, why, done, t0 = set(), collections.Counter(), 0, time.time()
-    chunks = [hosts[i:i + 120] for i in range(0, len(hosts), 120)]
-    workers = max(1, min(8, (os.cpu_count() or 4), len(chunks)))
-    with cf.ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context('spawn')) as ex:
-        for fut in cf.as_completed([ex.submit(_local_chunk, c) for c in chunks]):
-            try:
-                res = fut.result()
-            except Exception as e:                                  # a crashed batch just goes on to ListMiner
-                why[f'batch failed ({type(e).__name__})'] += 1
-                continue
-            for h, (page, reason) in res:
-                if page:
-                    save(h, page)
-                    ok.add(h)
-                else:
-                    why[reason] += 1
-            done += len(res)
-            if label:
-                print(f'    {label}: {done}/{len(hosts)}  ({time.time() - t0:.0f}s)', end='\r', flush=True)
-    if label and hosts:
-        print()
-    return ok, why
+            'content': body[:20000], 'host': norm_site(base)}
 
 
 # ----------------------------------------------------------------------------------------------- the page reader
@@ -369,30 +257,21 @@ LISTMINER = 'https://api.prod.cold-email.softwaredoes.com/api/v1/html'
 
 
 class Pages:
-    """Website text, saved by host. ListMiner reads it. With local=True (--this-computer-first) this computer tries first,
-    which is free, and ListMiner gets the ones that fail."""
-    def __init__(self, cache, listminer_rpm, local=False):
-        self.cache, self.local = cache, local
-        self.local_ok, self.lm_ok, self.unread = 0, 0, 0
+    """Website text, saved by host. ListMiner reads it."""
+    def __init__(self, cache, listminer_rpm):
+        self.cache = cache
+        self.lm_ok, self.unread = 0, 0
         self.lm_why = collections.Counter()
         self.lm_key, self.lm_limiter = os.environ.get('LISTMINER_API_KEY', ''), Limiter(listminer_rpm / 60, 'ListMiner')
 
     def page(self, host):
         return self.cache.get('page', host) or {}
 
-    def fetch(self, hosts, what='websites', skip_local=()):
+    def fetch(self, hosts, what='websites'):
         """Make sure every page is in the cache. A page is a host ("acme.com") or a host and path ("acme.com/about").
-        Read one afterwards with page(key). Keys in skip_local go straight to ListMiner."""
+        Read one afterwards with page(key)."""
         hosts = list(dict.fromkeys(h for h in hosts if h))
         todo = [h for h in hosts if not self.cache.has('page', h)]
-        first = [h for h in todo if h not in skip_local]
-        if first and self.local:                 # only with --this-computer-first
-            ok, why = fetch_local(first, lambda h, page: self.cache.put('page', h, page), f'{what} read from this computer')
-            self.cache.commit()
-            self.local_ok += len(ok)
-            todo = [h for h in todo if h not in ok]
-            print(f'    {len(ok)} read for free · {len(todo)} could not be read from here'
-                  + (f' ({", ".join(f"{k}: {n}" for k, n in why.most_common(4))})' if why else ''))
         if todo and self.lm_key:
             todo = self.listminer(todo, what)
         self.unread += len(todo)
@@ -592,10 +471,9 @@ def step_fit(rows, pages, cache, rules, model, per_second, second_look=True, max
     if second_look and again:
         print(f'\n{len(again)} websites need a second look ({sum(map(len, again.values()))} more pages to read)')
         keys = {h + p: h for h, ps in again.items() for p in ps}
-        before = (pages.local_ok, pages.lm_ok)
-        pages.fetch(list(keys), what='extra pages',
-                    skip_local={k for k, h in keys.items() if pages.page(h).get('src') != 'local'})
-        stats['extra_local'], stats['extra_paid'] = pages.local_ok - before[0], pages.lm_ok - before[1]
+        before = pages.lm_ok
+        pages.fetch(list(keys), what='extra pages')
+        stats['extra_paid'] = pages.lm_ok - before
 
         def second(h):
             ps = again[h]
@@ -668,8 +546,6 @@ def main():
                     help='tell it a column by hand, for example --col website="Company URL"')
     ap.add_argument('--listminer-rpm', type=float, default=580, help='ListMiner calls a minute, one page each (default 580)')
     ap.add_argument('--openai-rps', type=float, default=150, help='OpenAI requests a second (default 150)')
-    ap.add_argument('--this-computer-first', action='store_true', help=argparse.SUPPRESS)     # our own tests: this computer tries first
-    ap.add_argument('--no-local', action='store_true', help=argparse.SUPPRESS)      # the default now; kept so old commands still run
     ap.add_argument('--no-second-look', action='store_true',
                     help='judge the homepage only; never read a second page (to see what the second look adds)')
     ap.add_argument('--yes', action='store_true', help='do not ask before spending')
@@ -729,7 +605,7 @@ def main():
     out = HERE / 'out'
     out.mkdir(exist_ok=True)
     cache = Cache(out / 'cache.sqlite')
-    pages = Pages(cache, a.listminer_rpm, local=a.this_computer_first)
+    pages = Pages(cache, a.listminer_rpm)
     t0, stats = time.time(), None
     try:
         stats = step_fit(rows, pages, cache, rules, a.model, a.openai_rps, second_look=not a.no_second_look)
@@ -755,7 +631,6 @@ def main():
         print('\nWebsites shared by 5 or more rows. Look at these: a chain, a directory, or a lead-gen site:')
         print('  ' + ', '.join(f'{d} ({n})' for d, n in shared))
     print(f'\nThis run: {pages.lm_ok} page{"" if pages.lm_ok == 1 else "s"} read by ListMiner (about {-(-pages.lm_ok // 20)} credit{"" if 0 < pages.lm_ok <= 20 else "s"})'
-          + (f', {pages.local_ok} read from this computer for free' if pages.local_ok else '')
           + (f'. {pages.unread} could not be read' if pages.unread else '') + '.')
     if a.no_second_look:
         print('Second look: switched off (--no-second-look).')
@@ -764,7 +639,6 @@ def main():
         print(f'Second look: {n} websites needed one'
               + (f'; {stats["changed"]} of them changed from unclear ({stats["now_yes"]} to yes, {stats["now_no"]} to no)'
                  f', {stats["extra_paid"]} extra pages read by ListMiner'
-                 + (f', {stats["extra_local"]} from this computer for free' if stats['extra_local'] else '')
                  + (f', {stats["no_extra_text"]} had no readable extra page' if stats['no_extra_text'] else '') if n else '') + '.')
     price = OPENAI_PRICE.get(a.model)
     if price:

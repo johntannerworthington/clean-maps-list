@@ -32,7 +32,7 @@ the person is watching the panel, and a line that says "Read listminer-api.md" s
 per session is enough. Say in one line what each file is and what you took from
 it ("I read the ListMiner skill: my notes on reading websites through ListMiner, 1 credit for 20 pages, failed pages are free").
 Read the one you need again before you change how `qualify.py` calls a service, or before you write any new code that
-calls it. If the person wants a different tool (another page reader, another model), write a new skill file for it in
+calls it. If the person wants a different model, write a new skill file for it in
 the same shape before you use it, and tell them where it is.
 
 ## When someone asks you to qualify or clean a list

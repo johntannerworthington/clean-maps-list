@@ -5,7 +5,7 @@ description: Calling the ListMiner page API from Python to read web pages (one c
 
 # ListMiner page API
 
-ListMiner is our own software. It finds the people and emails behind a company website, and it can also hand you any
+ListMiner is our own software, and it is what we use inside our own company. It finds the people and emails behind a company website, and it can also hand you any
 public page. Here it is the page reader: your list has the websites, ListMiner reads them.
 Key: `LISTMINER_API_KEY` in `.env`. Everything it can do is written for AI agents in https://listminer.com/llms.txt: read that
 file when you need more than what is here.

@@ -11,10 +11,11 @@ Claude Code, tell it which file to check, and it does the rest.
 
 Every company goes through the same steps, in this order:
 
-1. **Load the website.** [ListMiner](https://listminer.com), which is our own software, opens the homepage and hands back the
-   text and the links. You put your key in once and Claude Code takes care of the rest. It is very cheap: one credit reads
-   20 pages, so 1,000 pages cost $0.50, which is half of what we paid for the same pages before we built it. A page that
-   fails is free, and a new account comes with free credits. Only the home page is read first; the web address path in
+1. **Load the website.** [ListMiner](https://listminer.com) opens the homepage and hands back the text and the links. It is
+   our own software, and it is what we use inside our own company for every list we build. The script sends it one website
+   at a time, a few hundred a minute. When a page needs a real browser to load, ListMiner opens it in one, for the same
+   price. You put your key in once and Claude Code takes care of the rest. It is very cheap: one credit reads 20 pages, so
+   1,000 pages cost $0.50. A page that fails is free, and a new account comes with free credits. Only the home page is read first; the web address path in
    your file (`acme.com/houston`) is not used, so a company with many locations is judged from its main site.
 2. **Ask the model about the homepage.** An AI model reads the text and the site's links and answers: yes, no or
    unclear. You write what a fit is, in plain words, in `fit.md`.
@@ -169,10 +170,10 @@ which is not the company's own site. This is our run of 1 January 2027, with Lis
 
 | | |
 |---|---|
-| Read by ListMiner | 1,990 pages (1,950 home pages and 40 second looks), about 100 credits ($1.00) |
-| Could not be read | 265 websites: the address is dead, the page answers with an error, or the site blocks every reader. These cost nothing, and their rows come back "unclear" |
+| Read by ListMiner | 1,996 pages (1,951 home pages and 45 second looks), about 100 credits ($1.00) |
+| Could not be read | 264 websites: the address is dead, the page answers with an error, or the site blocks every reader. These cost nothing, and their rows come back "unclear" |
 | OpenAI | about $0.50 |
-| Time | a little over five minutes |
+| Time | five minutes |
 | Total | about $1.50 |
 
 - ListMiner: 1 credit for 20 new pages ($0.50 per 1,000 pages). A page that fails is free.
@@ -192,22 +193,22 @@ retried; delete `out/cache.sqlite` if you want every page tried again.
 
 ## What to expect
 
-On the test file, on 1 January 2027: 1,023 yes, 1,070 no, 477 unclear. (In the lesson you see our run of 4 December, with an
-older model and another page reader: 1,161, 1,054 and 355. Most of the difference is companies that only clean air ducts, which the
+On the test file, on 1 January 2027: 1,049 yes, 1,046 no, 475 unclear. (In the lesson you see our run of 4 December, with an
+older model: 1,161, 1,054 and 355. Most of the difference is companies that only clean air ducts, which the
 old model let through, and websites that no longer open.)
 
 - **The category would have got it wrong both ways.** Take the four categories that say HVAC or air conditioning
   (HVAC contractor, Air conditioning contractor, Air conditioning repair service, Heating contractor): 1,209 rows.
-  131 of them came back no: parts stores, water heater plumbers, websites that pass your call on to somebody else. And
-  160 of the rows under every other category came back yes: air duct cleaning services, plumbers, handymen, appliance
+  116 of them came back no: parts stores, water heater plumbers, websites that pass your call on to somebody else. And
+  169 of the rows under every other category came back yes: air duct cleaning services, plumbers, handymen, appliance
   repair companies whose website says they do heating or air.
-- **Unclear is mostly "nothing to read".** Of the 477: 115 had no website of their own in the file, and 309 had a website
+- **Unclear is mostly "nothing to read".** Of the 475: 115 had no website of their own in the file, and 308 had a website
   that could not be read (the address is dead, the page is empty, or it only shows a bot check).
 - **A no can mean that somebody else has the address now.** Five HVAC companies came back no because their website is about
   sports betting, insurance or web games. The company is still on Google Maps, with a phone number.
 - **No quote, no yes.** When the model says yes and its quote is too short, or is not on the page, the script asks it
   once more and tells it what was wrong. If there is still no good quote, the row is unclear. Read those yourself.
-- **The second look.** 25 websites needed one, because the homepage did not say what the company does. 10 became a yes, 10 a no.
+- **The second look.** 30 websites needed one, because the homepage did not say what the company does. 9 became a yes, 12 a no.
 - **The counts move a little between runs.** A different mix of pages gets read each time, and the model is not
   perfectly consistent, so a second run from scratch can differ by a few rows.
 - **The second look can still be wrong.** On our tests it sometimes said yes to a company that only cleans ducts or
