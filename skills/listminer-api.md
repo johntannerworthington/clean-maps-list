@@ -6,7 +6,7 @@ description: Calling the ListMiner page API from Python to read web pages (one c
 # ListMiner page API
 
 ListMiner is our own software. It finds the people and emails behind a company website, and it can also hand you any
-public page. Here it is the page reader: your list has the websites, ListMiner reads the ones your computer can't.
+public page. Here it is the page reader: your list has the websites, ListMiner reads them.
 Key: `LISTMINER_API_KEY` in `.env`. Everything it can do is written for AI agents in https://listminer.com/llms.txt: read that
 file when you need more than what is here.
 
@@ -50,7 +50,7 @@ and the like will not get better.
 ```
 
 `formats` can hold `html`, `text`, `markdown` and `metadata`. We take the HTML and pull the text and the links out ourselves, so
-a page looks the same to the model whether this computer or ListMiner read it.
+the model always gets a page in the same shape.
 
 ## Response
 
@@ -65,10 +65,7 @@ a page looks the same to the model whether this computer or ListMiner read it.
 
 ## What we learned
 
-- Try a plain request from your own computer first. It is free. On a list of local businesses it reads 60 to 75 in 100.
-- **Online stores are different.** On our coffee list more than 4 in 10 websites answered "too many requests": thousands of
-  shops run on the same shop system, and it blocks a computer that opens hundreds of them in a row. Those pages go
-  through ListMiner.
+- Send every website to ListMiner: $0.50 for 1,000 pages, and a page that fails is free.
 - Some websites show a bot check to everybody. ListMiner does not trick its way past it: the page comes back as failed, and it
   costs nothing. Look at those yourself if there are only a few.
 - Cache every page by its host and never fetch it twice.

@@ -11,10 +11,10 @@ Claude Code, tell it which file to check, and it does the rest.
 
 Every company goes through the same steps, in this order:
 
-1. **Load the website.** Your own computer asks for the homepage and pulls the text and the links out. This is free.
-   On our lists of local businesses it worked for 60 to 76 in 100 websites. The rest (sites that refuse a script, sites that
-   need a real browser) go to [ListMiner](https://listminer.com), which is our own software. One credit reads 20 pages, a page
-   that fails is free, and a new account comes with free credits. Only the home page is read first; the web address path in
+1. **Load the website.** [ListMiner](https://listminer.com), which is our own software, opens the homepage and hands back the
+   text and the links. You put your key in once and Claude Code takes care of the rest. It is very cheap: one credit reads
+   20 pages, so 1,000 pages cost $0.50, which is half of what we paid for the same pages before we built it. A page that
+   fails is free, and a new account comes with free credits. Only the home page is read first; the web address path in
    your file (`acme.com/houston`) is not used, so a company with many locations is judged from its main site.
 2. **Ask the model about the homepage.** An AI model reads the text and the site's links and answers: yes, no or
    unclear. You write what a fit is, in plain words, in `fit.md`.
@@ -23,7 +23,7 @@ Every company goes through the same steps, in this order:
 4. **Unclear? Take a second look.** When the homepage does not say what the company does, the model also picks up to
    two more pages of the same site from the site's own links: services, what we do, about. It never picks contact,
    blog, privacy, careers or login pages.
-5. **Read those pages** the same way: your computer first, ListMiner if that fails.
+5. **Read those pages** the same way, with ListMiner.
 6. **Ask once more** with the homepage and the extra pages together. This answer is final. The quote can come from any
    page that was read, and the `fit_page` column says which one.
 
@@ -32,11 +32,10 @@ how many sites needed one and how many of those got an answer.
 
 Your file needs a website for each company. A row with no website, or with only a Facebook or Yelp page, comes back
 "unclear", because there is nothing to read. (Google Sites and netlify.app pages are read: small companies use them
-as their real site.) Pages are checked for a valid certificate first; a site with a broken one is still read, because
-many small sites have one, which is a trade-off you can change in `fetch_local_one`.
+as their real site.)
 
-**Where your data goes.** The text of each website is sent to OpenAI, and the addresses of the sites your computer could not
-read are sent to ListMiner, using your keys and your balance. You are responsible for following each website's rules and
+**Where your data goes.** The text of each website is sent to OpenAI, and the addresses of the websites are sent to
+ListMiner, using your keys and your balance. You are responsible for following each website's rules and
 Google's terms when you use a list like this.
 
 ## How to use it (with Claude Code)
@@ -114,9 +113,7 @@ its own branded candles, which could be packaged in bags or pouches". The strict
 eight. That is why you use both: the wide check decides who stays on the list, and the strict one decides who you spend money on
 first. Don't delete the rest. Come back to them.
 
-The strict check cost $1.50 for 1,289 companies: 71 cents for OpenAI and 79 ListMiner credits for the extra pages. Those were
-nearly all online shops, and most of them refuse to answer your own computer. On a list of local businesses the second part is
-much smaller. `grade.py` is free.
+The strict check cost $1.50 for 1,289 companies: 71 cents for OpenAI and 79 ListMiner credits for the extra pages. `grade.py` is free.
 
 ## Or run it yourself
 
@@ -141,7 +138,6 @@ Options:
 --no-second-look                judge the homepage only, never read a second page (to see what the second look adds)
 --col website="Company URL"     tell it the website column by hand, if it cannot find it
 --model gpt-6-luna              the OpenAI model that reads the websites
---no-local                      read every website with ListMiner, never from your own computer
 --yes                           do not ask before spending
 --listminer-rpm 580             ListMiner calls a minute (one page each)
 --openai-rps 150                OpenAI requests a second (look up your own limit and set this to it)
@@ -169,22 +165,18 @@ domain. If yours is named something else, add `--col website="Your Column"`. Eve
 
 Our test file was the HVAC list for Houston that the lesson 4 folder builds: 2,570 companies, every one with a website
 in the file. 2,455 of those rows had a website to read. The other 115 rows held a Facebook, directory or page-builder address,
-which is not the company's own site. This is our run of 31 December 2026:
+which is not the company's own site. This is our run of 1 January 2027, with ListMiner reading every website:
 
 | | |
 |---|---|
-| Read from our own computer, free | 1,742 pages |
-| Read by ListMiner | 272 pages, 14 credits ($0.14). These are websites our computer could not read, and some of the second looks |
+| Read by ListMiner | 1,990 pages (1,950 home pages and 40 second looks), about 100 credits ($1.00) |
+| Could not be read | 265 websites: the address is dead, the page answers with an error, or the site blocks every reader. These cost nothing, and their rows come back "unclear" |
 | OpenAI | about $0.50 |
-| Time | seven and a half minutes, with two other runs going at the same time |
-| Total | about $0.65 |
+| Time | a little over five minutes |
+| Total | about $1.50 |
 
-- ListMiner: 1 credit for 20 new pages ($0.50 per 1,000 pages), and only for the ones your computer could not read. A page that
-  fails is free.
+- ListMiner: 1 credit for 20 new pages ($0.50 per 1,000 pages). A page that fails is free.
 - OpenAI: about 25 cents per 1,000 websites.
-
-Online shops are different. On our coffee list, thousands of shops run on the same shop system, and it stops answering a computer
-that opens hundreds of them in a row. About half of those websites went through ListMiner. All 8,256 cost about $5.
 
 We did not time a 100,000-site run, so time yours on a small file and scale up; it is an estimate, not a promise.
 
@@ -200,22 +192,22 @@ retried; delete `out/cache.sqlite` if you want every page tried again.
 
 ## What to expect
 
-On the test file, on 31 December 2026: 1,035 yes, 1,065 no, 470 unclear. (In the lesson you see our run of 4 December, with an
+On the test file, on 1 January 2027: 1,023 yes, 1,070 no, 477 unclear. (In the lesson you see our run of 4 December, with an
 older model and another page reader: 1,161, 1,054 and 355. Most of the difference is companies that only clean air ducts, which the
 old model let through, and websites that no longer open.)
 
 - **The category would have got it wrong both ways.** Take the four categories that say HVAC or air conditioning
   (HVAC contractor, Air conditioning contractor, Air conditioning repair service, Heating contractor): 1,209 rows.
   131 of them came back no: parts stores, water heater plumbers, websites that pass your call on to somebody else. And
-  172 of the rows under every other category came back yes: air duct cleaning services, plumbers, handymen, appliance
+  160 of the rows under every other category came back yes: air duct cleaning services, plumbers, handymen, appliance
   repair companies whose website says they do heating or air.
-- **Unclear is mostly "nothing to read".** Of the 470: 115 had no website of their own in the file, and 295 websites
-  could not be read by anyone (the address is dead, the page is empty, or it only shows a bot check).
+- **Unclear is mostly "nothing to read".** Of the 477: 115 had no website of their own in the file, and 309 had a website
+  that could not be read (the address is dead, the page is empty, or it only shows a bot check).
 - **A no can mean that somebody else has the address now.** Five HVAC companies came back no because their website is about
   sports betting, insurance or web games. The company is still on Google Maps, with a phone number.
 - **No quote, no yes.** When the model says yes and its quote is too short, or is not on the page, the script asks it
   once more and tells it what was wrong. If there is still no good quote, the row is unclear. Read those yourself.
-- **The second look.** 30 websites needed one, because the homepage did not say what the company does. 10 became a yes, 13 a no.
+- **The second look.** 25 websites needed one, because the homepage did not say what the company does. 10 became a yes, 10 a no.
 - **The counts move a little between runs.** A different mix of pages gets read each time, and the model is not
   perfectly consistent, so a second run from scratch can differ by a few rows.
 - **The second look can still be wrong.** On our tests it sometimes said yes to a company that only cleans ducts or
@@ -223,9 +215,8 @@ old model let through, and websites that no longer open.)
 - **Not every fit can be proven.** A company can do what you want and not say it on its website. Those come back no or
   unclear. Read a sample of them before you throw them away.
 - **A parked or placeholder page is always unclear**, never a no, because it says nothing about the company.
-- **Outside the United States?** Some big companies show your computer the version of their website for your country, and the
-  check can call an American company "abroad". Read those rows before you delete them. Reading them with `--no-local` fixes some,
-  not all.
+- **An American company marked "abroad"?** Some big companies show a different version of their website depending on where the
+  request comes from, and the check can call an American company "abroad". Read those rows before you delete them.
 - **It is not perfect.** The quote check stops made-up answers, but the model can still say yes on a quote that is
   close and not quite it. Read some of the yes rows too, and tighten `fit.md` when you see a pattern.
 - **Changing `fit.md`** means every website is judged again (the OpenAI part). The website reads stay saved.
@@ -237,11 +228,10 @@ Servpro (13), Firestone Complete Auto Care (10) and a dozen more: chains, not th
 ## The skills folder
 
 A skill is a plain text file that tells Claude Code how to use one tool: the address to call, how much to send at once,
-the price, what every error means, and what we learned the hard way. There are three here:
+the price, what every error means, and what we learned the hard way. There are two here:
 
 - `skills/listminer-api.md`: reading web pages through ListMiner.
 - `skills/openai-api.md`: asking an OpenAI model one question about a page, and making it prove the answer.
-- `skills/parallel-api.md`: an optional second page reader. You do not need it.
 
 Open them. They are short, and they are the part of this folder worth copying into your own projects.
 
@@ -271,7 +261,7 @@ examples/           a sample scrape (40 real Houston listings from a Google Maps
                     example fit files for HVAC, for plumbing and for a company that prints pouches and bags, with the
                     strict rules for the last one
 skills/             what Claude Code reads about ListMiner and OpenAI: endpoints, costs, rules we learned (see The
-                    skills folder above). parallel-api.md is a second page reader you don't need (see Make it better)
+                    skills folder above)
 CLAUDE.md           the instructions Claude Code follows in this folder
 out/                results and the cache (made when you run it)
 ```
@@ -295,8 +285,5 @@ you changed and what it did.
 - **How many extra pages.** `MAX_EXTRA = 2` at the top of the fit section. Try 1 and try 3. How many more sites get an
   answer, and what does each extra page cost?
 - **Which pages are off limits.** `SKIP_PAGE` lists the pages the script will never read. Add one, or remove one.
-- **A different page reader.** `Pages.fetch` reads a page from your computer first and ListMiner second. If you also have a key
-  for [Parallel](https://parallel.ai) (add a line `PARALLEL_API_KEY=` with your key to `.env`), the pages ListMiner could not read
-  are tried there as well, at $1 per 1,000. Swap in any other service the same way. If you find a cheaper one, tell us.
 - **A different question.** Change `fit.md` to ask for something else: do they have a booking page, do they say
   "emergency", do they work on commercial buildings?

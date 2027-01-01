@@ -88,8 +88,7 @@ def main():
           + ('' if a.all else ' · rows marked no stay out'))
     words = [w.strip().lower() for w in a.pages.split(',') if w.strip() and w.strip().lower() != 'none']
     print(f'About what it costs: ${len(hosts) * ABOUT_PER_SITE.get(a.model, 0.001) * (1.9 if words else 1.2):.2f} on OpenAI ({a.model})'
-          + (f', and at most {-(-len(hosts) * 2 // 20)} ListMiner credits for up to two more pages of each website.\nUsually far '
-             'fewer: this computer reads them for free first, and only the ones that fail go to ListMiner.' if words else '.'))
+          + (f', and at most {-(-len(hosts) * 2 // 20)} ListMiner credits for up to two more pages of each website.' if words else '.'))
     rules = re.sub(r'<!--.*?-->', '', pathlib.Path(a.rules).read_text(), flags=re.S).strip() if pathlib.Path(a.rules).exists() else ''
     if a.estimate:
         print('Estimate only. Nothing was spent.' + ('' if rules else ' Your strict.md is still empty.'))
@@ -105,7 +104,7 @@ def main():
     out = HERE / 'out'
     out.mkdir(exist_ok=True)
     cache, stats, t0 = Cache(out / 'cache.sqlite'), collections.Counter(), time.time()
-    pages, limiter, system = Pages(cache, 580, 570), Limiter(a.openai_rps, 'OpenAI'), SYSTEM.format(rules=rules)
+    pages, limiter, system = Pages(cache, 580), Limiter(a.openai_rps, 'OpenAI'), SYSTEM.format(rules=rules)
     run_id, extra = f'{a.model}|{hash_text(system + a.pages)}', {}
 
     def ask(shown, told=''):
@@ -207,8 +206,7 @@ def main():
     price = OPENAI_PRICE.get(a.model)
     if price:
         n = -(-pages.lm_ok // 20)
-        print(f'This run: {pages.local_ok} pages read from this computer for free, {pages.lm_ok} by ListMiner '
-              f'(about {n} {"credit" if n == 1 else "credits"})' + (f', {pages.pa_ok} by Parallel' if pages.pa_ok else '') + '.')
+        print(f'This run: {pages.lm_ok} pages read by ListMiner (about {n} {"credit" if n == 1 else "credits"}).')
         print(f'OpenAI this run: about ${(stats["in"] * price[0] + stats["out"] * price[1]) / 1e6:.2f}. Took {time.time() - t0:.0f} seconds.')
     print('Next: python3 grade.py ' + f'out/{stem}_checked.csv --make 100   (read 100 yourself, so you know how good this is)')
 

@@ -2,7 +2,7 @@
 """
 qualify.py: read every company's website in a Google Maps scrape and mark each one a fit, or not, for what you sell.
 
-  1. Each website is read from this computer first, which is free. Only the ones that fail go to ListMiner.
+  1. ListMiner reads each website: 1 credit for 20 pages, and a page that fails is free.
   2. An AI model answers "is this company a fit?" from the rules you wrote in fit.md.
   3. If the homepage does not settle it, the model picks up to two more pages of the same site (services, about) and
      the script reads those and asks once more. That second answer is final.
@@ -14,8 +14,7 @@ usage:
 
 Output goes to out/<file>_qualified.csv (every row) and out/<file>_fit.csv (only the rows marked yes).
 Everything paid for is saved in out/cache.sqlite, so running it again never pays twice.
-Standard library only. Keys are read from .env in this folder: LISTMINER_API_KEY, OPENAI_API_KEY. PARALLEL_API_KEY is
-optional: when it is there, the pages ListMiner could not read are tried once more with Parallel.
+Standard library only. Keys are read from .env in this folder: LISTMINER_API_KEY, OPENAI_API_KEY.
 """
 import argparse, collections, concurrent.futures as cf, csv, json, os, pathlib, random, re, sqlite3, sys
 import gzip, hashlib, html.parser, http.client, multiprocessing, ssl, threading, time, urllib.parse, urllib.request, uuid, zlib
@@ -190,7 +189,7 @@ def pool(fn, items, workers, label):
 
 
 # ----------------------------------------------------------------------------------------------- local
-# The free first try: a plain request for the homepage from this computer, HTML turned into text and links.
+# Only with --this-computer-first: a plain request for the homepage from this computer, HTML turned into text and links.
 # A site goes on to ListMiner when the request fails or is refused, the page is not HTML, it has almost no text
 # (a site drawn by JavaScript), or it is a "checking your browser" page.
 UA = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -365,29 +364,29 @@ def fetch_local(hosts, save, label):
     return ok, why
 
 
-# ----------------------------------------------------------------------------------------------- the paid readers
+# ----------------------------------------------------------------------------------------------- the page reader
 LISTMINER = 'https://api.prod.cold-email.softwaredoes.com/api/v1/html'
 
 
 class Pages:
-    """Website text, saved by host. This computer first (free), then ListMiner, then Parallel if there is a key for it."""
-    def __init__(self, cache, listminer_rpm, parallel_rpm, local=True):
+    """Website text, saved by host. ListMiner reads it. With local=True (--this-computer-first) this computer tries first,
+    which is free, and ListMiner gets the ones that fail."""
+    def __init__(self, cache, listminer_rpm, local=False):
         self.cache, self.local = cache, local
-        self.local_ok, self.lm_ok, self.pa_ok, self.unread = 0, 0, 0, 0
+        self.local_ok, self.lm_ok, self.unread = 0, 0, 0
         self.lm_why = collections.Counter()
         self.lm_key, self.lm_limiter = os.environ.get('LISTMINER_API_KEY', ''), Limiter(listminer_rpm / 60, 'ListMiner')
-        self.pa_key, self.pa_limiter = os.environ.get('PARALLEL_API_KEY', ''), Limiter(parallel_rpm / 60, 'Parallel')
 
     def page(self, host):
         return self.cache.get('page', host) or {}
 
     def fetch(self, hosts, what='websites', skip_local=()):
         """Make sure every page is in the cache. A page is a host ("acme.com") or a host and path ("acme.com/about").
-        Read one afterwards with page(key). Keys in skip_local go straight to the paid readers."""
+        Read one afterwards with page(key). Keys in skip_local go straight to ListMiner."""
         hosts = list(dict.fromkeys(h for h in hosts if h))
         todo = [h for h in hosts if not self.cache.has('page', h)]
         first = [h for h in todo if h not in skip_local]
-        if first and self.local:                 # free first: read it from this computer
+        if first and self.local:                 # only with --this-computer-first
             ok, why = fetch_local(first, lambda h, page: self.cache.put('page', h, page), f'{what} read from this computer')
             self.cache.commit()
             self.local_ok += len(ok)
@@ -396,8 +395,6 @@ class Pages:
                   + (f' ({", ".join(f"{k}: {n}" for k, n in why.most_common(4))})' if why else ''))
         if todo and self.lm_key:
             todo = self.listminer(todo, what)
-        if todo and self.pa_key:
-            todo = self.parallel(todo, what)
         self.unread += len(todo)
 
     def listminer(self, todo, what):
@@ -434,39 +431,6 @@ class Pages:
         self.cache.commit()
         print(f'    {len(todo) - len(left)} read by ListMiner · {len(left)} not'
               + (f' ({", ".join(f"{k}: {n}" for k, n in self.lm_why.most_common(4))})' if left else ''))
-        return left
-
-    def parallel(self, todo, what):
-        """20 pages per call. -> the pages it could not read"""
-        def batch(hs):
-            status, d = post('https://api.parallel.ai/v1/extract', {
-                'urls': [f'https://{h}' for h in hs],
-                'advanced_settings': {'full_content': {'max_chars_per_result': 20000}, 'links': True,
-                                      'fetch_policy': {'timeout_seconds': 20}}},
-                {'x-api-key': self.pa_key}, self.pa_limiter, timeout=180, tries=4)
-            if status in (401, 402, 403):
-                raise Stop(f'Parallel refused the request (HTTP {status}). 402 means the balance is empty.')
-            if status == 422:
-                raise Stop(f'Parallel did not accept the request: {d}')
-            if status != 200:
-                return hs                       # the next run tries again
-            results = d.get('results') or []
-            got = {norm_key(x.get('url', '')): x for x in results}
-            by_host = {norm_site(x.get('url', '')): x for x in results}     # a homepage that redirected to /home
-            left = []
-            for h in hs:
-                x = got.get(norm_key(h)) or ({} if '/' in h else by_host.get(h)) or {}
-                content = x.get('full_content') or '\n'.join(x.get('excerpts') or [])
-                self.cache.put('page', h, {'title': x.get('title') or '', 'links': (x.get('links') or [])[:300],
-                                           'content': content, 'src': 'parallel'})
-                if len(content) < 200:
-                    left.append(h)
-            self.pa_ok += len(hs) - len(left)
-            return left
-        parts = [todo[i:i + 20] for i in range(0, len(todo), 20)]
-        left = [h for hs in pool(batch, parts, 120, f'{what} read by Parallel, in batches of 20') for h in hs]
-        self.cache.commit()
-        print(f'    {len(todo) - len(left)} read by Parallel · {len(left)} not')
         return left
 
 
@@ -628,10 +592,10 @@ def step_fit(rows, pages, cache, rules, model, per_second, second_look=True, max
     if second_look and again:
         print(f'\n{len(again)} websites need a second look ({sum(map(len, again.values()))} more pages to read)')
         keys = {h + p: h for h, ps in again.items() for p in ps}
-        before = (pages.local_ok, pages.lm_ok + pages.pa_ok)
+        before = (pages.local_ok, pages.lm_ok)
         pages.fetch(list(keys), what='extra pages',
                     skip_local={k for k, h in keys.items() if pages.page(h).get('src') != 'local'})
-        stats['extra_local'], stats['extra_paid'] = pages.local_ok - before[0], pages.lm_ok + pages.pa_ok - before[1]
+        stats['extra_local'], stats['extra_paid'] = pages.local_ok - before[0], pages.lm_ok - before[1]
 
         def second(h):
             ps = again[h]
@@ -703,16 +667,16 @@ def main():
     ap.add_argument('--col', action='append', default=[], metavar='FIELD=COLUMN',
                     help='tell it a column by hand, for example --col website="Company URL"')
     ap.add_argument('--listminer-rpm', type=float, default=580, help='ListMiner calls a minute, one page each (default 580)')
-    ap.add_argument('--parallel-rpm', type=float, default=570, help='Parallel calls a minute, 20 pages each (default 570)')
     ap.add_argument('--openai-rps', type=float, default=150, help='OpenAI requests a second (default 150)')
-    ap.add_argument('--no-local', action='store_true', help='read every website with ListMiner, never from this computer')
+    ap.add_argument('--this-computer-first', action='store_true', help=argparse.SUPPRESS)     # our own tests: this computer tries first
+    ap.add_argument('--no-local', action='store_true', help=argparse.SUPPRESS)      # the default now; kept so old commands still run
     ap.add_argument('--no-second-look', action='store_true',
                     help='judge the homepage only; never read a second page (to see what the second look adds)')
     ap.add_argument('--yes', action='store_true', help='do not ask before spending')
     ap.add_argument('--estimate', action='store_true', help='show the columns found and the most it can cost, then stop')
     a = ap.parse_args()
-    if min(a.openai_rps, a.listminer_rpm, a.parallel_rpm) <= 0:
-        sys.exit('--openai-rps, --listminer-rpm and --parallel-rpm must be more than 0.')
+    if min(a.openai_rps, a.listminer_rpm) <= 0:
+        sys.exit('--openai-rps and --listminer-rpm must be more than 0.')
     load_env()
 
     src = pathlib.Path(a.csv)
@@ -736,11 +700,10 @@ def main():
     print(f'{empty_site} rows have no website in the file · {no_site - empty_site} rows have a Facebook, directory or '
           f'page-builder address instead, which is not the company\'s own site')
 
-    readers = [k for k in ('LISTMINER_API_KEY', 'PARALLEL_API_KEY') if os.environ.get(k)]
-    lacking = ([] if readers else ['LISTMINER_API_KEY']) + ([] if os.environ.get('OPENAI_API_KEY') else ['OPENAI_API_KEY'])
+    lacking = ([] if os.environ.get('LISTMINER_API_KEY') else ['LISTMINER_API_KEY']) + ([] if os.environ.get('OPENAI_API_KEY') else ['OPENAI_API_KEY'])
     print(f'\nAbout what this run costs (anything already in the cache is free):\n'
-          f'  ListMiner: at most {-(-len(sites) // 20)} credits, 1 for every 20 pages; usually far fewer, because most websites\n'
-          f'  are read from this computer for free first. A new account comes with free credits.\n'
+          f'  ListMiner: about {-(-len(sites) // 20)} credits to read the websites, 1 for every 20 pages. A page that fails is free,\n'
+          f'  and a new account comes with free credits.\n'
           f'  OpenAI ({a.model}): about ${len(sites) * ABOUT_PER_SITE.get(a.model, 0.001):.2f}, from what a site cost in our own runs.')
     if not a.no_second_look:
         print('  A site the homepage does not settle gets up to 2 more pages read and one more OpenAI question.\n'
@@ -766,7 +729,7 @@ def main():
     out = HERE / 'out'
     out.mkdir(exist_ok=True)
     cache = Cache(out / 'cache.sqlite')
-    pages = Pages(cache, a.listminer_rpm, a.parallel_rpm, local=not a.no_local)
+    pages = Pages(cache, a.listminer_rpm, local=a.this_computer_first)
     t0, stats = time.time(), None
     try:
         stats = step_fit(rows, pages, cache, rules, a.model, a.openai_rps, second_look=not a.no_second_look)
@@ -791,8 +754,8 @@ def main():
     if shared:
         print('\nWebsites shared by 5 or more rows. Look at these: a chain, a directory, or a lead-gen site:')
         print('  ' + ', '.join(f'{d} ({n})' for d, n in shared))
-    print(f'\nThis run: {pages.local_ok} pages read from this computer for free, {pages.lm_ok} by ListMiner '
-          f'(about {-(-pages.lm_ok // 20)} credit{"" if 0 < pages.lm_ok <= 20 else "s"})' + (f', {pages.pa_ok} by Parallel' if pages.pa_ok else '')
+    print(f'\nThis run: {pages.lm_ok} page{"" if pages.lm_ok == 1 else "s"} read by ListMiner (about {-(-pages.lm_ok // 20)} credit{"" if 0 < pages.lm_ok <= 20 else "s"})'
+          + (f', {pages.local_ok} read from this computer for free' if pages.local_ok else '')
           + (f'. {pages.unread} could not be read' if pages.unread else '') + '.')
     if a.no_second_look:
         print('Second look: switched off (--no-second-look).')
@@ -800,7 +763,8 @@ def main():
         n = stats['needed']
         print(f'Second look: {n} websites needed one'
               + (f'; {stats["changed"]} of them changed from unclear ({stats["now_yes"]} to yes, {stats["now_no"]} to no)'
-                 f', {stats["extra_local"]} extra pages read for free, {stats["extra_paid"]} not'
+                 f', {stats["extra_paid"]} extra pages read by ListMiner'
+                 + (f', {stats["extra_local"]} from this computer for free' if stats['extra_local'] else '')
                  + (f', {stats["no_extra_text"]} had no readable extra page' if stats['no_extra_text'] else '') if n else '') + '.')
     price = OPENAI_PRICE.get(a.model)
     if price:
