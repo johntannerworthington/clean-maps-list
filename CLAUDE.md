@@ -106,7 +106,7 @@ thing is and why it matters, in plain words. The point is that they understand t
 
 9. **One thing to change.** End by giving them one experiment, for example: tighten `fit.md` until one wrong yes goes
    away, or run `--no-second-look` and compare how many sites got an answer. They run it, compare, and post what
-   they found in the community. Tools here are replaceable: if they find a cheaper reader or model, they should say so.
+   they found in the community. The AI model is replaceable: if they find a better or cheaper one, they should say so.
 
 ## Rules
 

@@ -246,7 +246,7 @@ these two in a plain, visible folder instead, so you can read them. Both files a
 `description` lines Claude Code looks for, so you can copy one into your own skills folder as it is. Claude Code's own
 page on skills: https://code.claude.com/docs/en/skills
 
-When you find a better tool (a cheaper page reader, a different model), write a skill for it in the same shape and
+When you find a better tool (a different AI model, for example), write a skill for it in the same shape and
 tell Claude Code to use it. That is the whole trick.
 
 ## Files
