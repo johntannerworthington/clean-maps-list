@@ -199,8 +199,8 @@ old model let through, and websites that no longer open.)
 
 - **The category would have got it wrong both ways.** Take the four categories that say HVAC or air conditioning
   (HVAC contractor, Air conditioning contractor, Air conditioning repair service, Heating contractor): 1,209 rows.
-  116 of them came back no: parts stores, water heater plumbers, websites that pass your call on to somebody else. And
-  169 of the rows under every other category came back yes: air duct cleaning services, plumbers, handymen, appliance
+  Between 116 and 131 of them came back no in our runs: parts stores, water heater plumbers, websites that pass your call on to somebody else. And
+  between 160 and 172 of the rows under every other category came back yes: air duct cleaning services, plumbers, handymen, appliance
   repair companies whose website says they do heating or air.
 - **Unclear is mostly "nothing to read".** Of the 475: 115 had no website of their own in the file, and 308 had a website
   that could not be read (the address is dead, the page is empty, or it only shows a bot check).
