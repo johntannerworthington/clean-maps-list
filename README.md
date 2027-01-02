@@ -101,20 +101,20 @@ again, plus up to two more pages (products, shop, about), and gives every compan
 | `proof` | the words on their website that show it |
 | `why` | one sentence |
 
-We tried both checks on 1,661 websites for CarePac, who print custom pouches and bags (31 December 2026), and had Claude read 154 of
-them, without seeing the check's answers, to see how good they are:
+We tried both checks on 1,661 websites for CarePac, who print custom pouches and bags (the first check on 31 December 2026, the strict
+check on 2 January 2027), and had Claude read 154 of them, without seeing the check's answers, to see how good they are:
 
 | | Companies it keeps | Of 100 it keeps, right | Of 100 good companies, found |
 |---|---|---|---|
 | First check, the yes rows | 1,206 | 57 | 98 |
-| Strict check, clear and probable | 732 | 85 | 88 |
+| Strict check, clear and probable | 759 | 87 | 86 |
 
 So the first one loses almost nobody and lets a lot of wrong ones in. Most of the candle makers got through, for example: "sells
-its own branded candles, which could be packaged in bags or pouches". The strict one is right far more often and loses one in
-eight. That is why you use both: the wide check decides who stays on the list, and the strict one decides who you spend money on
+its own branded candles, which could be packaged in bags or pouches". The strict one is right far more often and loses about one in
+seven. That is why you use both: the wide check decides who stays on the list, and the strict one decides who you spend money on
 first. Don't delete the rest. Come back to them.
 
-The strict check cost $1.50 for 1,289 companies: 71 cents for OpenAI and 79 ListMiner credits for the extra pages. `grade.py` is free.
+The strict check cost $1.80 for 1,289 companies: 71 cents for OpenAI and 109 ListMiner credits for the extra pages. `grade.py` is free.
 
 ## Or run it yourself
 
